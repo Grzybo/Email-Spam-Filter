@@ -21,4 +21,4 @@ neural_network.fit(transformed_x_train, y_train)
 
 # training verification
 print(classification_report(y_test, neural_network.predict(transformed_x_test)))
-joblib.dump((vectorizer, neural_network), "model_email_spam_filter2.pkl")
+joblib.dump((vectorizer, neural_network), "model_email_spam_filter.pkl")

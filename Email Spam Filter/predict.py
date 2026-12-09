@@ -18,7 +18,7 @@ except FileNotFoundError:
 if not text.strip():
     parser.error("File is empty.")
 
-vectorizer, nn = joblib.load("model_email_spam_filter2.pkl")
+vectorizer, nn = joblib.load("model_email_spam_filter.pkl")
 sim = build_fuzzy()
 
 prediction = nn.predict_proba(vectorizer.transform([text]))[0, 1]
