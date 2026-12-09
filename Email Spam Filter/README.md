@@ -51,7 +51,7 @@ source .venv/bin/activate
 # Windows
 .venv\Scripts\activate
 
-pip install numpy pandas scikit-learn scikit-fuzzy joblib
+pip install -r requirements.txt
 ```
 
 ## Format danych
