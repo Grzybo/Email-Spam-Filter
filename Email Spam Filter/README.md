@@ -8,37 +8,37 @@ Prosty filtr spamu w Pythonie, który łączy dwa podejścia:
 ## Jak to działa
 
 ```
-e-mail → TF-IDF → sieć neuronowa (MLP) → p_nn ──┐
-       └→ cechy: wielkie litery, linki ─────────┤
-                                                 ▼
-                              system rozmyty → ryzyko 0-100 → OK / PODEJRZANY / SPAM
+e-mail (.txt) → TF-IDF → sieć neuronowa (MLP) → p_nn ──┐
+              └→ cechy: wielkie litery, linki ─────────┤
+                                                       ▼
+                                    system rozmyty → ryzyko 0-100 → NOT SPAM / SUSPICIOUS / SPAM
 ```
 
-1. **TF-IDF** zamienia tekst maila na wektor liczb (waga słowa zależy od tego, jak często występuje w mailu i jak rzadkie jest w całym zbiorze).
-2. **MLP** (`hidden_layer_sizes=(64, 32)`, ReLU, early stopping) zwraca prawdopodobieństwo spamu `p_nn` z zakresu 0-1.
-3. **Cechy pomocnicze**: `caps` (udział wielkich liter wśród liter) oraz `links` (liczba linków, maksymalnie 5).
-4. **System rozmyty** na podstawie trzech wejść (`p_nn`, `caps`, `links`) i zestawu reguł JEŻELI-TO oblicza zmienną `risk`. Defuzzyfikacja metodą środka ciężkości.
-5. **Werdykt** na podstawie ryzyka:
+1. **TF-IDF** zamienia tekst maila na wektor liczb (maksymalnie 5000 cech, z pominięciem angielskich stop-słów i zamianą na małe litery).
+2. **MLP** (`hidden_layer_sizes=(64, 32)`, aktywacja ReLU, `early_stopping=True`) zwraca prawdopodobieństwo spamu `p_nn` z zakresu 0-1.
+3. **Cechy pomocnicze** (zdefiniowane w `fuzzy_network.py`): `caps_ratio` (udział wielkich liter wśród wszystkich liter) oraz `link_count` (liczba linków `http://`, `https://` lub `www.`, ograniczona do maksymalnie 5).
+4. **System rozmyty** na podstawie wejść oraz zestawu reguł JEŻELI-TO oblicza zmienną `risk` w skali 0-100.
+5. **Werdykt** na podstawie wyliczonego ryzyka:
 
 | Ryzyko | Werdykt |
 |---|---|
-| poniżej 35 | OK |
-| 35-65 | PODEJRZANY |
-| powyżej 65 | SPAM |
+| poniżej 35 | `NOT SPAM` |
+| 35–65 | `SUSPICIOUS` |
+| powyżej 65 | `SPAM` |
 
 ## Struktura projektu
 
 ```
 spam_filter/
-├── spam.csv           # dane uczące (kolumny: text, label)
-├── fuzzy_part.py      # cechy pomocnicze + system rozmyty
-├── train.py           # trening sieci, zapis model.pkl
-├── predict.py         # ocena pojedynczego maila
-├── requirements.txt   # zależności
-└── README.md
+├── spam.csv                      # dane uczące (kolumny: text, label)
+├── fuzzy_network.py              # ekstrakcja cech pomocniczych + system rozmyty
+├── training.py                   # trening sieci MLP i zapis wytrenowanego modelu
+├── predict.py                    # klasyfikacja pojedynczej wiadomości z pliku .txt
+├── model_email_spam_filter.pkl   # wygenerowany plik z wektoryzatorem TF-IDF i wagami sieci
+└── README.md                     # dokumentacja projektu
 ```
 
-Plik `model.pkl` powstaje po uruchomieniu `training.py` i zawiera wyuczony słownik TF-IDF oraz wagi sieci. System rozmyty nie jest uczony, więc jest tworzony z kodu przy każdym uruchomieniu.
+Plik `model_email_spam_filter.pkl` powstaje automatycznie po uruchomieniu `training.py`. System rozmyty nie wymaga uczenia – jest budowany bezpośrednio z kodu przy każdym uruchomieniu predykcji.
 
 ## Instalacja
 
@@ -51,108 +51,77 @@ source .venv/bin/activate
 # Windows
 .venv\Scripts\activate
 
-pip install -r requirements.txt
+pip install numpy pandas scikit-learn scikit-fuzzy joblib
 ```
-
-Zawartość `requirements.txt`:
-
-```
-numpy
-pandas
-scikit-learn
-scikit-fuzzy
-joblib
-packaging
-```
-
-W PyCharmie wystarczy otworzyć folder jako projekt, wybrać środowisko wirtualne (`.venv`) i uruchomić `pip install -r requirements.txt` w zakładce Terminal.
 
 ## Format danych
 
-Plik `spam.csv` musi mieć dwie kolumny:
+Plik `spam.csv` musi zawierać dwie kolumny:
 
 | Kolumna | Opis |
 |---|---|
 | `text` | treść wiadomości |
 | `label` | `spam` lub `ham` (zwykła wiadomość) |
 
-Dołączony plik jest zbiorem testowym wygenerowanym z szablonów (angielskim), więc służy tylko do sprawdzenia, czy program działa. Do realnych wyników użyj prawdziwego zbioru, np. *SMS Spam Collection* (UCI / Kaggle) lub *SpamAssassin*, zachowując te same nazwy kolumn.
-
 ## Użycie
 
-### 1. Trening (jednorazowo)
+### 1. Trening modelu (jednorazowo)
 
 ```bash
 python training.py
 ```
 
-Wypisuje raport jakości sieci (precision, recall, F1) na zbiorze testowym i zapisuje `model.pkl`. Trening trzeba powtórzyć tylko wtedy, gdy zmienią się dane lub wersja biblioteki `scikit-learn`.
+Skrypt dzieli dane w proporcji 80/20 (ze stratyfikacją), trenuje sieć neuronową, wyświetla raport klasyfikacji (`precision`, `recall`, `f1-score`) na zbiorze testowym i zapisuje wektoryzator oraz model do pliku `model_email_spam_filter.pkl`.
 
-### 2. Sprawdzenie maila
+### 2. Sprawdzenie wiadomości
+
+Skrypt `predict.py` przyjmuje jako argument pozycyjny ścieżkę do niepustego pliku tekstowego z rozszerzeniem `.txt`:
 
 ```bash
-# treść podana wprost
-python predict.py --text "WIN FREE MONEY!!! Click http://scam.xyz now"
-
-# plik .eml lub .txt
-python predict.py --file mail.eml
-
-# treść wklejona ręcznie (zakończ Ctrl+D, w Windows Ctrl+Z i Enter)
-python predict.py
+python predict.py wiadomosc.txt
 ```
 
-Przykładowy wynik:
+Przykładowy wynik działania programu:
 
+```text
+Neural Network: 0.97
+Risk: 83.3 / 100
+Verdict: SPAM
 ```
-Sieć neuronowa: 0.97
-Ryzyko (rozmyte): 88.4 / 100
-Werdykt: SPAM
-```
 
-Plik `.eml` można pobrać z poczty: w Gmailu menu "⋮" przy wiadomości, potem "Pobierz wiadomość".
+## System rozmyty
 
-## System rozmyty w skrócie
+System zaimplementowany w `fuzzy_network.py` opiera się na bibliotece `scikit-fuzzy`:
 
-**Wejścia i zbiory rozmyte**
+**Zmienne wejściowe i wyjściowe**
 
-| Zmienna | Zbiory |
-|---|---|
-| `p_nn` (0-1) | low, medium, high |
-| `caps` (0-1) | low, high |
-| `links` (0-5) | few, many |
+| Zmienna | Zakres | Zbiory rozmyte |
+|---|---|---|
+| `p_nn` (wejście) | 0–1 | `low`, `medium`, `high` |
+| `caps` (wejście)* | 0–1 | `low`, `high` |
+| `links` (wejście)* | 0–5 | `few`, `many` |
+| `risk` (wyjście) | 0–100 | `low`, `medium`, `high` |
 
-**Wyjście:** `risk` (0-100) ze zbiorami low, medium, high.
+**Aktywne reguły wnioskowania:**
 
-**Reguły** (Mamdani, AND = minimum):
+1. Jeżeli `p_nn` jest `high` $\rightarrow$ `risk` jest `high`
+2. Jeżeli `p_nn` jest `low` $\rightarrow$ `risk` jest `low`
+3. Jeżeli `p_nn` jest `medium` $\rightarrow$ `risk` jest `medium`
 
-1. `p_nn` high → ryzyko high
-2. `p_nn` low i `links` few → ryzyko low
-3. `p_nn` low i `caps` high → ryzyko medium
-4. `p_nn` medium i `links` many → ryzyko high
-5. `p_nn` medium i `caps` high → ryzyko high
-6. `p_nn` medium, `caps` low i `links` few → ryzyko medium
-7. `p_nn` low → ryzyko low (reguła ogólna)
-8. `p_nn` medium → ryzyko medium (reguła ogólna)
+**Reguły przygotowane do aktywacji (obecnie zakomentowane):**
 
-Reguły 7 i 8 gwarantują, że dla każdego wejścia odpali się co najmniej jedna reguła (bez nich `compute()` może zgłosić błąd dla niektórych kombinacji wejść).
+- `p_nn` `low` i `links` `few` $\rightarrow$ `risk` `low`
+- `p_nn` `low` i `caps` `high` $\rightarrow$ `risk` `medium`
+- `p_nn` `medium` i `links` `many` $\rightarrow$ `risk` `high`
+- `p_nn` `medium` i `caps` `high` $\rightarrow$ `risk` `high`
+- `p_nn` `medium`, `caps` `low` i `links` `few` $\rightarrow$ `risk` `medium`
 
-Sens systemu: sieci ufamy, gdy jest pewna, a cechy pomocnicze mają największy wpływ tam, gdzie sieć jest niepewna.
+## Ograniczenia i kierunki rozwoju
 
-## Ograniczenia
-
-- Model zna tylko słownictwo ze zbioru uczącego. Wytrenowany na danych z szablonów słabo poradzi sobie z prawdziwym spamem.
-- Słownik i lista stop-słów są angielskie. Dla maili po polsku trzeba uczyć na polskich danych i usunąć `stop_words="english"` w `training.py`.
-- Funkcje przynależności i reguły są dobrane ręcznie (wiedza ekspercka) i można je stroić.
-- Cechy pomocnicze są proste. Nie analizują nadawcy, nagłówków ani załączników.
-
-## Pomysły na rozbudowę
-
-- więcej cech dla systemu rozmytego (liczba wykrzykników, słowa typu "pilne" / "urgent", długość wiadomości),
-- wykresy funkcji przynależności (`zmienna.view()`) i porównanie metryk: sama sieć kontra sieć z systemem rozmytym,
-- lematyzacja i obsługa języka polskiego (np. spaCy `pl_core_news_sm`),
-- głębsza sieć w Keras / PyTorch (Embedding + LSTM),
-- prosty interfejs graficzny (np. Streamlit).
+- **Język danych:** Wektoryzator TF-IDF jest skonfigurowany pod język angielski (`stop_words="english"`). Do obsługi polskich wiadomości należy użyć polskiego zbioru danych i usunąć ten parametr w `training.py`.
+- **Aktywacja pełnego systemu rozmytego:** Odkomentowanie zmiennych `caps` i `links` w `fuzzy_network.py` oraz przekazanie ich w funkcji `fuzzy_risk()` pozwoli wykorzystać cechy ignorowane przez TF-IDF (wielkość liter i liczbę linków).
+- **Obsługa formatów:** Rozszerzenie `predict.py` o obsługę plików `.eml` oraz podawanie tekstu bezpośrednio z linii poleceń.
 
 ## Technologie
 
-Python, scikit-learn (TF-IDF, MLPClassifier), scikit-fuzzy, pandas, numpy, joblib.
+Python, `scikit-learn` (TF-IDF, MLPClassifier), `scikit-fuzzy`, `pandas`, `numpy`, `joblib`.
