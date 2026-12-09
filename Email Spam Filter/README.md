@@ -3,7 +3,7 @@
 Prosty filtr spamu w Pythonie, który łączy dwa podejścia:
 
 - **sieć neuronowa (MLP)** analizuje treść wiadomości i zwraca prawdopodobieństwo spamu,
-- **system rozmyty (Mamdani)** łączy ten wynik z prostymi cechami wiadomości (udział wielkich liter, liczba linków) i oblicza końcową ocenę ryzyka w skali 0-100.
+- **system rozmyty (Mamdani)** łączy ten wynik z cechami wiadomości: udziałem wielkich liter i liczbą linków, i oblicza końcową ocenę ryzyka w skali 0-100.
 
 ## Jak to działa
 
@@ -29,7 +29,7 @@ e-mail (.txt) → TF-IDF → sieć neuronowa (MLP) → p_nn ──┐
 ## Struktura projektu
 
 ```
-spam_filter/
+Email Spam Filter/
 ├── spam.csv                      # dane uczące (kolumny: text, label)
 ├── fuzzy_network.py              # ekstrakcja cech pomocniczych + system rozmyty
 ├── training.py                   # trening sieci MLP i zapis wytrenowanego modelu
@@ -119,7 +119,6 @@ System zaimplementowany w `fuzzy_network.py` opiera się na bibliotece `scikit-f
 ## Ograniczenia i kierunki rozwoju
 
 - **Język danych:** Wektoryzator TF-IDF jest skonfigurowany pod język angielski (`stop_words="english"`). Do obsługi polskich wiadomości należy użyć polskiego zbioru danych i usunąć ten parametr w `training.py`.
-- **Aktywacja pełnego systemu rozmytego:** Odkomentowanie zmiennych `caps` i `links` w `fuzzy_network.py` oraz przekazanie ich w funkcji `fuzzy_risk()` pozwoli wykorzystać cechy ignorowane przez TF-IDF (wielkość liter i liczbę linków).
 - **Obsługa formatów:** Rozszerzenie `predict.py` o obsługę plików `.eml` oraz podawanie tekstu bezpośrednio z linii poleceń.
 
 ## Technologie
